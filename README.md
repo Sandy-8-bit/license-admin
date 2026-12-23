@@ -19,6 +19,10 @@ Alternatively, when administrator credentials are missing, click **Configure** i
 
 Both `pnpm dev` and `pnpm start` bind to `127.0.0.1` intentionally. This basic application uses HTTP Basic authentication and is intended for a trusted local machine. Do not expose it on a network or public host as configured. A shared deployment needs HTTPS, a proper administrator identity provider, access controls, audit logging, rate limiting and appropriate secret management.
 
+## Vercel configuration
+
+The in-app Configure form only works locally. For a Vercel deployment, add `LICENSE_ADMIN_USER` and `LICENSE_ADMIN_PASSWORD` in the project's Settings → Environment Variables for the deployment environment. Use a unique password of at least 16 characters. Also configure `LICENSE_MONGODB_URI` and `LICENSE_DATABASE` there. Redeploy after changing the variables, then open the deployment and enter the administrator credentials when the browser prompts you. Do not use a `NEXT_PUBLIC_` prefix for secrets. Browser password saving is controlled by the browser.
+
 ## Using the manager
 
 - **Create** a license with a unique client ID, type, status, start and expiry dates. Dates are entered and shown in UTC.

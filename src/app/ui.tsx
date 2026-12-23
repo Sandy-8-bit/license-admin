@@ -31,6 +31,7 @@ export function Dashboard() {
   const [saving, setSaving] = useState(false)
   const [truncated, setTruncated] = useState(false)
   const [setupRequired, setSetupRequired] = useState(false)
+  const [localSetup, setLocalSetup] = useState(false)
   const [configuring, setConfiguring] = useState(false)
   const [adminUser, setAdminUser] = useState('')
   const [adminPassword, setAdminPassword] = useState('')
@@ -46,7 +47,7 @@ export function Dashboard() {
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not reach the server.') }
     finally { setLoading(false) }
   }, [])
-  useEffect(() => { void load() }, [load])
+  useEffect(() => { setLocalSetup(['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)); void load() }, [load])
   async function setup(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setSetupSaving(true); setError('')
     try {
@@ -96,7 +97,7 @@ export function Dashboard() {
     <header className="topbar"><a className="brand" href="/"><img src="/wise-maestro-logo.png" alt="Wise Maestro" /><span className="brand-label">LICENSE MANAGER</span></a><span className="private"><span /> ADMIN CONSOLE</span></header>
     <section className="hero"><div><p className="eyebrow">WORKSPACE / LICENSES</p><h1>License management<span>.</span></h1><p className="intro">Manage client access, renewals, and development licenses from one place.</p></div><button className="primary" onClick={create}><span>＋</span> Create license</button></section>
     <div className="metrics"><div><span>ALL LICENSES</span><strong>{loading ? '—' : records.length}</strong><small>Records loaded</small></div><div><span>ACTIVE</span><strong>{loading ? '—' : counts.active}</strong><small><i className="dot green" />Currently valid</small></div><div><span>NEEDS ATTENTION</span><strong>{loading ? '—' : counts.attention}</strong><small><i className="dot orange" />Review access or dates</small></div></div>
-    {error && <div className="alert error" role="alert">{error} {setupRequired && !configuring && <button type="button" className="secondary" onClick={() => setConfiguring(true)}>Configure</button>}</div>}{notice && <div className="alert" role="status">{notice}</div>}
+    {error && <div className="alert error" role="alert">{error} {setupRequired && (localSetup ? !configuring && <button type="button" className="secondary" onClick={() => setConfiguring(true)}>Configure</button> : <span> For Vercel, set LICENSE_ADMIN_USER and LICENSE_ADMIN_PASSWORD in your project environment variables, then redeploy.</span>)}</div>}{notice && <div className="alert" role="status">{notice}</div>}
     {configuring && <section className="panel setup-panel"><h2>Configure administrator</h2><p>Choose the credentials used to manage licenses on this computer.</p><form onSubmit={(event) => void setup(event)}><label>Username<input required maxLength={100} autoComplete="username" value={adminUser} onChange={(event) => setAdminUser(event.target.value)} /></label><label>Password<input required type="password" minLength={16} maxLength={512} autoComplete="new-password" value={adminPassword} onChange={(event) => setAdminPassword(event.target.value)} /><small>At least 16 characters.</small></label><div className="drawer-actions"><button type="button" className="secondary" onClick={() => { setConfiguring(false); setAdminPassword('') }}>Cancel</button><button className="primary" disabled={setupSaving}>{setupSaving ? 'Saving…' : 'Save configuration'}</button></div></form></section>}
     <section className="panel"><div className="panel-head"><div><h2>Licenses <span>{records.length}</span></h2><p>All client and development licenses</p></div><div className="controls"><input aria-label="Search licenses" placeholder="Search licenses..." value={query} onChange={(e) => setQuery(e.target.value)} /><button className="secondary" onClick={() => void load()} disabled={loading}>↻ Refresh</button></div></div>
       {truncated && <p className="table-note">Showing the first 1,000 records. Refine the list in Atlas if needed.</p>}
