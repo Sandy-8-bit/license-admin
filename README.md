@@ -15,6 +15,8 @@ Open `http://127.0.0.1:3100`. The browser asks for the admin credentials in `.en
 
 For a fresh checkout, copy `.env.example` to `.env.local` and set the license Atlas URI, database, administrator name and a unique password with at least 16 characters. The Atlas account needs read and write access to the license collection and permission to create its unique index.
 
+Alternatively, when administrator credentials are missing, click **Configure** in the app and enter a username and password. The app saves them in the ignored `.license-admin-credentials.json` file in this folder. Keep this file private and restrict access to the computer. Valid environment credentials take precedence over this file. To reset the credentials created through the app, stop the server and remove this file, then start the server and configure them again.
+
 Both `pnpm dev` and `pnpm start` bind to `127.0.0.1` intentionally. This basic application uses HTTP Basic authentication and is intended for a trusted local machine. Do not expose it on a network or public host as configured. A shared deployment needs HTTPS, a proper administrator identity provider, access controls, audit logging, rate limiting and appropriate secret management.
 
 ## Using the manager

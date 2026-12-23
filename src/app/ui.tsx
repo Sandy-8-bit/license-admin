@@ -30,17 +30,34 @@ export function Dashboard() {
   const [form, setForm] = useState<Form>(initialForm)
   const [saving, setSaving] = useState(false)
   const [truncated, setTruncated] = useState(false)
+  const [setupRequired, setSetupRequired] = useState(false)
+  const [configuring, setConfiguring] = useState(false)
+  const [adminUser, setAdminUser] = useState('')
+  const [adminPassword, setAdminPassword] = useState('')
+  const [setupSaving, setSetupSaving] = useState(false)
   const load = useCallback(async () => {
     setLoading(true)
     try {
       const res = await fetch('/api/licenses', { cache: 'no-store' })
       const body = await res.json()
-      if (!res.ok) throw new Error(body.error || 'Could not load licenses.')
+      if (!res.ok) { setSetupRequired(body.setupRequired === true); throw new Error(body.error || 'Could not load licenses.') }
+      setSetupRequired(false)
       setRecords(body.licenses); setTruncated(body.truncated); setError('')
     } catch (err) { setError(err instanceof Error ? err.message : 'Could not reach the server.') }
     finally { setLoading(false) }
   }, [])
   useEffect(() => { void load() }, [load])
+  async function setup(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setSetupSaving(true); setError('')
+    try {
+      const res = await fetch('/api/setup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ user: adminUser, password: adminPassword }) })
+      const body = await res.json()
+      if (!res.ok) throw new Error(body.error || 'Could not configure administrator.')
+      setAdminPassword(''); setConfiguring(false); setSetupRequired(false)
+      await load()
+    } catch (err) { setError(err instanceof Error ? err.message : 'Could not configure administrator.') }
+    finally { setSetupSaving(false) }
+  }
   const edit = (item: LicenseView) => {
     setSelected(item); setCreating(false); setError(''); setNotice('')
     setForm({ clientId: item.clientId, type: item.type === 'development' ? 'development' : 'poc', status: ['active', 'revoked', 'inactive', 'suspended'].includes(item.status) ? item.status as Form['status'] : 'revoked', startsAt: utcInput(item.startsAt), expiresAt: utcInput(item.expiresAt), key: '' })
@@ -79,7 +96,8 @@ export function Dashboard() {
     <header className="topbar"><a className="brand" href="/"><img src="/wise-maestro-logo.png" alt="Wise Maestro" /><span className="brand-label">LICENSE MANAGER</span></a><span className="private"><span /> ADMIN CONSOLE</span></header>
     <section className="hero"><div><p className="eyebrow">WORKSPACE / LICENSES</p><h1>License management<span>.</span></h1><p className="intro">Manage client access, renewals, and development licenses from one place.</p></div><button className="primary" onClick={create}><span>＋</span> Create license</button></section>
     <div className="metrics"><div><span>ALL LICENSES</span><strong>{loading ? '—' : records.length}</strong><small>Records loaded</small></div><div><span>ACTIVE</span><strong>{loading ? '—' : counts.active}</strong><small><i className="dot green" />Currently valid</small></div><div><span>NEEDS ATTENTION</span><strong>{loading ? '—' : counts.attention}</strong><small><i className="dot orange" />Review access or dates</small></div></div>
-    {error && <div className="alert error" role="alert">{error}</div>}{notice && <div className="alert" role="status">{notice}</div>}
+    {error && <div className="alert error" role="alert">{error} {setupRequired && !configuring && <button type="button" className="secondary" onClick={() => setConfiguring(true)}>Configure</button>}</div>}{notice && <div className="alert" role="status">{notice}</div>}
+    {configuring && <section className="panel setup-panel"><h2>Configure administrator</h2><p>Choose the credentials used to manage licenses on this computer.</p><form onSubmit={(event) => void setup(event)}><label>Username<input required maxLength={100} autoComplete="username" value={adminUser} onChange={(event) => setAdminUser(event.target.value)} /></label><label>Password<input required type="password" minLength={16} maxLength={512} autoComplete="new-password" value={adminPassword} onChange={(event) => setAdminPassword(event.target.value)} /><small>At least 16 characters.</small></label><div className="drawer-actions"><button type="button" className="secondary" onClick={() => { setConfiguring(false); setAdminPassword('') }}>Cancel</button><button className="primary" disabled={setupSaving}>{setupSaving ? 'Saving…' : 'Save configuration'}</button></div></form></section>}
     <section className="panel"><div className="panel-head"><div><h2>Licenses <span>{records.length}</span></h2><p>All client and development licenses</p></div><div className="controls"><input aria-label="Search licenses" placeholder="Search licenses..." value={query} onChange={(e) => setQuery(e.target.value)} /><button className="secondary" onClick={() => void load()} disabled={loading}>↻ Refresh</button></div></div>
       {truncated && <p className="table-note">Showing the first 1,000 records. Refine the list in Atlas if needed.</p>}
       <div className="table-wrap"><table><thead><tr><th>CLIENT</th><th>TYPE</th><th>STATUS</th><th>STARTS</th><th>EXPIRES</th><th /></tr></thead><tbody>{visible.map((item) => <tr key={item.id}><td><div className="client"><span className="avatar">{item.clientId.slice(0, 1).toUpperCase() || '?'}</span><div><strong>{item.clientId}</strong><small>Client ID</small></div></div></td><td><span className="type">{item.type}</span></td><td><span className={'badge ' + item.effective.toLowerCase()}><i />{item.effective}</span><small className="stored">Stored: {item.status || 'missing'}</small></td><td>{item.startsAt ? prettyDate(item.startsAt) : 'Invalid date'}</td><td>{prettyDate(item.expiresAt)}</td><td><button className="edit" onClick={() => edit(item)} aria-label={`Edit ${item.clientId}`} title="Edit license"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L8 18l-4 1 1-4Z" /></svg></button><button className="delete" onClick={() => void remove(item)} disabled={saving} aria-label={`Delete ${item.clientId}`} title="Delete license"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M5 7l1 13h12l1-13M9 7V4h6v3" /></svg></button></td></tr>)}</tbody></table>{!loading && visible.length === 0 && <div className="empty"><strong>No licenses found</strong><p>{query ? 'Try a different search.' : 'Create a license to get started.'}</p></div>}{loading && <div className="empty">Loading licenses…</div>}</div>
